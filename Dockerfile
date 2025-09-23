@@ -24,4 +24,5 @@ COPY nba-bet-assistant/ /app/
 
 EXPOSE 8080
 
-CMD ["bash", "-lc", "streamlit run app.py --server.port ${PORT} --server.address 0.0.0.0"]
+# Use sh to avoid interactive shells and ensure $PORT expands correctly
+CMD ["sh", "-c", "streamlit run app.py --server.port=${PORT:-8080} --server.address=0.0.0.0"]
