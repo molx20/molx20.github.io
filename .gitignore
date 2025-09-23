@@ -17,3 +17,4 @@ venv/
 *.log
 
 
+nba-bet-assistant/.env
