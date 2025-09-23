@@ -3,8 +3,7 @@ FROM python:3.9-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     STREAMLIT_SERVER_HEADLESS=true \
-    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false \
-    PORT=3232
+    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
 
 # System deps (safe for manylinux wheels; keeps image small)
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -22,7 +21,7 @@ RUN pip install --no-cache-dir --upgrade pip && \
 # Copy application code
 COPY nba-bet-assistant/ /app/
 
-EXPOSE 3232
+EXPOSE 8080
 
 # Use sh to avoid interactive shells and ensure $PORT expands correctly
-CMD ["sh", "-c", "streamlit run app.py --server.port=${PORT:-3232} --server.address=0.0.0.0"]
+CMD ["sh", "-c", "streamlit run app.py --server.port=${PORT:-8080} --server.address=0.0.0.0"]
