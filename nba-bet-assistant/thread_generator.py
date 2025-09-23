@@ -220,3 +220,62 @@ def generate_betting_thread(season: str = "2024-25", season_type: str = "Regular
     return "\n\n".join(blocks).strip()
 
 
+# ----------------------------
+# Post content generation (prompt helpers)
+# ----------------------------
+
+def build_betting_post_prompt(*,
+    player_name: str,
+    over_under: str,
+    line_value: float,
+    stat_label: str,
+    team_abbreviation: Optional[str],
+    opponent_abbreviation: Optional[str],
+    recent_lines: List[Dict[str, str]],
+    venue_metrics_home: Optional[Dict[str, float]] = None,
+    venue_metrics_road: Optional[Dict[str, float]] = None,
+    opponent_allowances: Optional[Dict[str, float]] = None,
+) -> str:
+    """Construct a strict prompt for a professional NBA betting analysis post.
+
+    Output must follow the exact format and tone requirements provided by the user.
+    """
+
+    header = "Favorite NBA Play of the Day ⭐️🏀"
+    bet_line = f"{player_name} {over_under} {line_value:g} {stat_label}"
+
+    # Compact recent performance bullets for grounding
+    perf = []
+    for r in recent_lines[-5:]:
+        date = r.get("date", "")
+        opp = r.get("opp", "")
+        val = r.get("value", "")
+        wl = r.get("wl", "")
+        perf.append(f"- {date} vs {opp}: {val} ({wl})")
+    perf_text = "\n".join(perf)
+
+    pace_def_home = venue_metrics_home or {}
+    pace_def_road = venue_metrics_road or {}
+
+    opp_all = opponent_allowances or {}
+
+    return (
+        f"You are an expert NBA betting analyst. Write a professional, confident, data-driven post.\n"
+        f"Strictly follow this format and constraints:\n\n"
+        f"Header (first line): {header}\n"
+        f"Second line (bet line): {bet_line}\n\n"
+        f"Then write 3-4 paragraphs. Requirements: \n"
+        f"- Include specific stats (defensive rating ranks, pace ranks, usage/context if evident).\n"
+        f"- Reference matchup: team {team_abbreviation or ''} vs {opponent_abbreviation or ''}.\n"
+        f"- Use recent performance context.\n"
+        f"- End with clear reasoning why the bet should hit.\n\n"
+        f"Grounding data (use naturally, don't list mechanically):\n"
+        f"- Recent results (last up to 5):\n{perf_text}\n\n"
+        f"- Venue metrics home: Pace {pace_def_home.get('pace', 0.0):.1f} (#{pace_def_home.get('pace_rank', 0)}), DefRtg {pace_def_home.get('def_rating', 0.0):.1f} (#{pace_def_home.get('def_rank', 0)})\n"
+        f"- Venue metrics road: Pace {pace_def_road.get('pace', 0.0):.1f} (#{pace_def_road.get('pace_rank', 0)}), DefRtg {pace_def_road.get('def_rating', 0.0):.1f} (#{pace_def_road.get('def_rank', 0)})\n"
+        f"- Opponent allowances (approx): {opp_all}\n\n"
+        f"Style: professional, confident, concise paragraphs, no emojis except in the header, no hashtags.\n"
+        f"Do not include disclaimers or call-to-actions.\n"
+    )
+
+

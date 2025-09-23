@@ -16,6 +16,8 @@ from nba_data import (
     get_game_score,
 )
 from thread_generator import generate_betting_thread
+from post_generator import generate_post_for_favorite
+import urllib.parse
 
 
 st.set_page_config(page_title="NBA Bet Assistant", page_icon="🏀", layout="wide")
@@ -56,6 +58,8 @@ with right:
         index=0,
     )
     bet_line = st.number_input("Betting Line", min_value=0.0, value=35.5, step=0.5)
+    pick_side = st.radio("Pick", ["Over", "Under"], horizontal=True, index=0)
+    is_favorite = st.toggle("⭐ Favorite this line", value=False, help="Mark this specific player/line as a favorite to enable post generation")
 
 # Map UI choice to splits key (used throughout)
 stat_key_map = {
@@ -101,6 +105,76 @@ else:
     delta = season_val - bet_line
     verdict = "Over" if delta >= 0 else "Under"
     st.info(f"Season {venue} {stat_choice}: {season_val:.1f} vs line {bet_line:.1f} → {verdict} ({delta:+.1f})")
+
+    # Favorite -> Generate Post flow
+    if is_favorite:
+        st.markdown("---")
+        st.subheader("Generate Professional Betting Post")
+        gen_col1, gen_col2 = st.columns([1,3])
+        with gen_col1:
+            btn = st.button("Generate Post", type="primary")
+        with gen_col2:
+            regen_hint = st.text_input("Optional: Ask for a different angle (regenerate)", value="")
+
+        if btn or st.session_state.get("last_generated_post"):
+            with st.spinner("Generating post with OpenAI…"):
+                try:
+                    if btn:
+                        content = generate_post_for_favorite(
+                            player_name=player_name,
+                            over_under=pick_side,
+                            line_value=bet_line,
+                            stat_label=stat_choice,
+                            team_abbreviation=team_abbr,
+                            opponent_abbreviation=opponent_abbr,
+                            season=season,
+                            season_type=season_type,
+                            angle_hint=regen_hint.strip() or None,
+                        )
+                        st.session_state["last_generated_post"] = content
+                    else:
+                        content = st.session_state.get("last_generated_post", "")
+                except Exception as e:
+                    st.error(f"Failed to generate post: {e}")
+                    content = ""
+
+            if content:
+                with st.expander("Preview Post", expanded=True):
+                    st.text(content)
+
+                c1, c2, c3 = st.columns(3)
+                with c1:
+                    st.download_button(
+                        label="Copy to Clipboard",
+                        data=content,
+                        file_name="favorite_nba_play.txt",
+                        mime="text/plain",
+                    )
+                with c2:
+                    # Build Twitter intent link
+                    tweet = content
+                    if len(tweet) > 275:
+                        tweet = tweet[:272] + "…"
+                    url = "https://twitter.com/intent/tweet?text=" + urllib.parse.quote(tweet)
+                    st.link_button("Share on Twitter/X", url)
+                with c3:
+                    if st.button("Regenerate with new angle"):
+                        try:
+                            content2 = generate_post_for_favorite(
+                                player_name=player_name,
+                                over_under=pick_side,
+                                line_value=bet_line,
+                                stat_label=stat_choice,
+                                team_abbreviation=team_abbr,
+                                opponent_abbreviation=opponent_abbr,
+                                season=season,
+                                season_type=season_type,
+                                angle_hint=regen_hint.strip() or "More matchup-driven, emphasize defensive ranks and pace.",
+                            )
+                            st.session_state["last_generated_post"] = content2
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"Failed to regenerate: {e}")
 
     st.subheader(f"5) Hit Rates vs Line — {stat_choice} (Home/Road)")
     # Build hit-rate table using full game log
